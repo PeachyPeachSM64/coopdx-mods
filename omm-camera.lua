@@ -145,7 +145,7 @@ local sOmmCameraSettingInvertY = omm_camera_setting_load(mod_storage_load_bool, 
 local sOmmCameraSettingInvertFpX = omm_camera_setting_load(mod_storage_load_bool, "invert_fp_x", false)
 local sOmmCameraSettingInvertFpY = omm_camera_setting_load(mod_storage_load_bool, "invert_fp_y", false)
 local sOmmCameraSettingShowHud = omm_camera_setting_load(mod_storage_load_bool, "show_hud", true)
-local sOmmCameraSettingMode = omm_camera_setting_load(mod_storage_load_integer, "mode", OMM_CAMERA_MODE_8_DIR)
+local sOmmCameraSettingMode = omm_camera_setting_load(mod_storage_load_number, "mode", OMM_CAMERA_MODE_8_DIR)
 
 local function omm_camera_on_chat_command(msg)
     if msg == "enable" then
@@ -618,7 +618,7 @@ local function omm_camera_process_inputs(c)
     else
         if not sOmmCameraFpEnabled and sOmmCameraFpTimer > 0 and sOmmCameraFpTimer <= OMM_CAMERA_MODE_MAX_FRAMES and not isGamePaused then
             play_sound(SOUND_MENU_CLICK_CHANGE_VIEW, m0PosForSound)
-            sOmmCameraSettingMode = omm_camera_setting_save(mod_storage_save_integer, "mode", OMM_CAMERA_MODE_8_DIR + (sOmmCameraSettingMode % OMM_CAMERA_MODE_COUNT))
+            sOmmCameraSettingMode = omm_camera_setting_save(mod_storage_save_number, "mode", OMM_CAMERA_MODE_8_DIR + (sOmmCameraSettingMode % OMM_CAMERA_MODE_COUNT))
         end
         omm_camera_exit_first_person(c, false)
         sOmmCameraFpEnabled = false
