@@ -1,9 +1,9 @@
--- name: Debugbox
--- description: Show object hitboxes.\nGo to the mod menu and enable hitboxes (blue), hurtboxes (red) or wallboxes (green).\n\nBy PeachyPeach.
+-- name: Hitbox display
+-- description: Show object hitboxes.\n\nGo to the mod menu to enable hitboxes (\\#4cf\\blue\\#\\), hurtboxes (\\#f44\\red\\#\\) or wallboxes (\\#4c4\\green\\#\\).\n\nBy PeachyPeach.
 
-local showHitboxes = false
-local showHurtboxes = false
-local showWallboxes = false
+local sShowHitboxes = false
+local sShowHurtboxes = false
+local sShowWallboxes = false
 
 local E_MODEL_DEBUGBOX = smlua_model_util_get_id("debugbox_geo")
 
@@ -40,21 +40,21 @@ local function bhv_debugbox_loop(o)
     obj_copy_pos(o, parent)
     o.oPosY = o.oPosY - parent.hitboxDownOffset
     if o.oAnimState == 0 then
-        if not showHitboxes then obj_mark_for_deletion(o) return end
+        if not sShowHitboxes then obj_mark_for_deletion(o) return end
         obj_set_gfx_scale(o,
             parent.hitboxRadius / 100.0,
             parent.hitboxHeight / 100.0,
             parent.hitboxRadius / 100.0
         )
     elseif o.oAnimState == 1 then
-        if not showHurtboxes then obj_mark_for_deletion(o) return end
+        if not sShowHurtboxes then obj_mark_for_deletion(o) return end
         obj_set_gfx_scale(o,
             parent.hurtboxRadius / 100.0,
             parent.hurtboxHeight / 100.0,
             parent.hurtboxRadius / 100.0
         )
     elseif o.oAnimState == 2 then
-        if not showWallboxes then obj_mark_for_deletion(o) return end
+        if not sShowWallboxes then obj_mark_for_deletion(o) return end
         obj_set_gfx_scale(o,
             parent.oWallHitboxRadius / 100.0,
             parent.hitboxHeight      / 100.0,
@@ -63,7 +63,7 @@ local function bhv_debugbox_loop(o)
     end
 end
 
-local id_bhvDebugbox = hook_behavior(nil, OBJ_LIST_UNIMPORTANT, true, bhv_debugbox_init, bhv_debugbox_loop)
+local id_bhvDebugbox = hook_behavior(nil, OBJ_LIST_UNIMPORTANT, true, bhv_debugbox_init, bhv_debugbox_loop, "") -- empty name to avoid polluting  "Behaviors on screen"
 
 local function spawn_hitbox(obj, type)
     local hitbox = spawn_non_sync_object(id_bhvDebugbox, E_MODEL_DEBUGBOX, obj.oPosX, obj.oPosY, obj.oPosZ, nil)
@@ -80,13 +80,13 @@ local function on_update()
         while obj do
             if obj.oIntangibleTimer == 0 then
                 local objId = obj_id(obj)
-                if showHitboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 0) then
+                if sShowHitboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 0) then
                     spawn_hitbox(obj, 0)
                 end
-                if showHurtboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 1) then
+                if sShowHurtboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 1) then
                     spawn_hitbox(obj, 1)
                 end
-                if showWallboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 2) then
+                if sShowWallboxes and not obj_get_first_with_behavior_id_and_field_s32(id_bhvDebugbox, 0x40, objId + 2) then
                     spawn_hitbox(obj, 2)
                 end
             end
@@ -95,7 +95,13 @@ local function on_update()
     end
 end
 
+-- Make sure to hook everything after all other mods
+hook_event(HOOK_ON_MODS_LOADED, function ()
+
 hook_event(HOOK_UPDATE, on_update)
-hook_mod_menu_checkbox("Show hitboxes (blue)", false, function (_, value) showHitboxes = value end)
-hook_mod_menu_checkbox("Show hurtboxes (red)", false, function (_, value) showHurtboxes = value end)
-hook_mod_menu_checkbox("Show wallboxes (green)", false, function (_, value) showWallboxes = value end)
+
+hook_mod_menu_checkbox("Show hitboxes (\\#4cf\\blue\\#\\)", false, function (_, value) sShowHitboxes = value end)
+hook_mod_menu_checkbox("Show hurtboxes (\\#f44\\red\\#\\)", false, function (_, value) sShowHurtboxes = value end)
+hook_mod_menu_checkbox("Show wallboxes (\\#4c4\\green\\#\\)", false, function (_, value) sShowWallboxes = value end)
+
+end)
