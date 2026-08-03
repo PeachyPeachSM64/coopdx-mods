@@ -119,9 +119,10 @@ local play_sound = play_sound
 
 local b2n = { [true] = 1, [false] = 0 }
 
-local m0 = gMarioStates[0]
-local np0 = gNetworkPlayers[0]
-local ls = gLakituState
+local m0 = gMarioStates[0] ---@type MarioState
+local mc0 = gMarioStates[0].statusForCamera ---@type PlayerCameraState
+local np0 = gNetworkPlayers[0] ---@type NetworkPlayer
+local ls = gLakituState ---@type LakituState
 
 --------------
 -- settings --
@@ -330,7 +331,7 @@ end
 
 local function omm_camera_init()
     sOmmCameraPitch = 0x0C00
-    sOmmCameraYaw = m0.faceAngle.y + 0x8000
+    sOmmCameraYaw = mc0.faceAngle.y + 0x8000
     sOmmCameraDistMode = OMM_CAMERA_DIST_MODE_MEDIUM
     local levelCameraInitPreset = sOmmCameraInitPresets[np0.currLevelNum]
     if levelCameraInitPreset ~= nil then
@@ -468,8 +469,8 @@ local function omm_camera_exit_first_person(c, resetCamera)
         sOmmCameraFpMode = 0
 
         -- Move camera yaw to match first person cam as much as possible
-        sOmmCameraYaw = m0.faceAngle.y + 0x8000
-        if m0.action & ACT_FLAG_SWIMMING ~= 0 or sOmmCameraSettingMode == OMM_CAMERA_MODE_INFINITE then
+        sOmmCameraYaw = mc0.faceAngle.y + 0x8000
+        if mc0.action & ACT_FLAG_SWIMMING ~= 0 or sOmmCameraSettingMode == OMM_CAMERA_MODE_INFINITE then
             sOmmCameraYawTarget = sOmmCameraYaw
         else
             sOmmCameraYawTarget = omm_camera_get_nearest_dir_angle(sOmmCameraYaw)
@@ -479,9 +480,9 @@ local function omm_camera_exit_first_person(c, resetCamera)
         seq_player_unlower_volume(SEQ_PLAYER_LEVEL, 60)
         if resetCamera then reset_camera(c) end
 
-        if m0.action & ACT_FLAG_METAL_WATER ~= 0 then
+        if mc0.action & ACT_FLAG_METAL_WATER ~= 0 then
             set_mario_action(m0, ACT_METAL_WATER_STANDING, 0)
-        elseif m0.action & ACT_FLAG_SWIMMING ~= 0 then
+        elseif mc0.action & ACT_FLAG_SWIMMING ~= 0 then
             set_mario_action(m0, ACT_WATER_IDLE, 0)
         else
             set_mario_action(m0, ACT_IDLE, 0)
@@ -499,12 +500,12 @@ local function omm_camera_update_first_person_mode()
     -- Yaw
     local dirx = sOmmCameraSettingInvertFpX and -1 or 1
     m0.faceAngle.y = m0.faceAngle.y - dirx * s16(m0.controller.stickX * 10)
+    mc0.faceAngle.y = m0.faceAngle.y
 
     -- Pos
-    local status = m0.statusForCamera
     local height = 0.75 * max(m0.marioObj.hitboxHeight, 160)
-    local marioPos = { x = status.pos.x, y = status.pos.y + height, z = status.pos.z }
-    vec3f_set_dist_and_angle(marioPos, sOmmCameraPos, 50, sOmmCameraPitchFp, m0.faceAngle.y + 0x8000)
+    local marioPos = { x = mc0.pos.x, y = mc0.pos.y + height, z = mc0.pos.z }
+    vec3f_set_dist_and_angle(marioPos, sOmmCameraPos, 50, sOmmCameraPitchFp, mc0.faceAngle.y + 0x8000)
 
     -- Focus
     sOmmCameraFocus.x = marioPos.x
@@ -513,13 +514,13 @@ local function omm_camera_update_first_person_mode()
 
     -- Update action
     seq_player_lower_volume(SEQ_PLAYER_LEVEL, 60, 40)
-    if m0.action & ACT_FLAG_METAL_WATER ~= 0 then
+    if mc0.action & ACT_FLAG_METAL_WATER ~= 0 then
         m0.vel.y = 0
         set_mario_action(m0, ACT_OMM_CAMERA_METAL_WATER_FIRST_PERSON, 0)
-    elseif m0.action & ACT_FLAG_SWIMMING ~= 0 then
+    elseif mc0.action & ACT_FLAG_SWIMMING ~= 0 then
         set_mario_action(m0, ACT_OMM_CAMERA_WATER_FIRST_PERSON, 0)
         m0.faceAngle.x = -sOmmCameraPitchFp
-    elseif m0.action ~= ACT_OMM_CAMERA_FIRST_PERSON then
+    elseif mc0.action ~= ACT_OMM_CAMERA_FIRST_PERSON then
         set_mario_action(m0, ACT_OMM_CAMERA_FIRST_PERSON, 0)
     end
 
@@ -528,8 +529,8 @@ local function omm_camera_update_first_person_mode()
         m0.floor.type == SURFACE_LOOK_UP_WARP and
         hud_get_value(HUD_DISPLAY_STARS) >= gLevelValues.wingCapLookUpReq and
         sOmmCameraPitchFp <= -0x1800 and (
-        m0.faceAngle.y < -0x6FFF or
-        m0.faceAngle.y >= 0x7000)
+        mc0.faceAngle.y < -0x6FFF or
+        mc0.faceAngle.y >= 0x7000)
     ) then
         level_trigger_warp(m0, WARP_OP_LOOK_UP)
     end
@@ -540,17 +541,16 @@ end
 ------------
 
 local function omm_camera_set_angles_from_mario_angles()
-    local status = m0.statusForCamera
-    local swimming = (m0.action & ACT_FLAG_SWIMMING) ~= 0
+    local swimming = (mc0.action & ACT_FLAG_SWIMMING) ~= 0
 
     -- Pitch
     if swimming then
-        sOmmCameraPitch = (-m0.faceAngle.y * 0.75 * ((status.pos.y < m0.waterLevel - 100.0) and 1 or 0)) + 0xC00
+        sOmmCameraPitch = (-mc0.faceAngle.y * 0.75 * ((mc0.pos.y < m0.waterLevel - 100.0) and 1 or 0)) + 0xC00
     end
 
     -- Yaw
     if swimming or sOmmCameraSettingMode == OMM_CAMERA_MODE_INFINITE then
-        sOmmCameraYaw = m0.faceAngle.y + 0x8000
+        sOmmCameraYaw = mc0.faceAngle.y + 0x8000
         sOmmCameraYawTarget = sOmmCameraYaw
     end
 end
@@ -612,7 +612,7 @@ local function omm_camera_process_inputs(c)
     end
 
     -- Modes - R button
-    local allowFp = (not isGamePaused and ((m0.action & ACT_FLAG_ALLOW_FIRST_PERSON) ~= 0 or sOmmCameraFpAllowedActions[m0.action])) and 1 or 0
+    local allowFp = (not isGamePaused and ((mc0.action & ACT_FLAG_ALLOW_FIRST_PERSON) ~= 0 or sOmmCameraFpAllowedActions[mc0.action])) and 1 or 0
     if (buttonDown & R_TRIG) ~= 0 then
         sOmmCameraFpTimer = sOmmCameraFpTimer + 1
     else
@@ -649,11 +649,10 @@ end
 
 local function omm_camera_calc_y_offsets()
     local floorHeight = m0.floorHeight
-    if (m0.action & ACT_FLAG_METAL_WATER) == 0 then
+    if (mc0.action & ACT_FLAG_METAL_WATER) == 0 then
         floorHeight = max(floorHeight, m0.waterLevel)
     end
-    local status = m0.statusForCamera
-    local offsetY = floorHeight - status.pos.y
+    local offsetY = floorHeight - mc0.pos.y
     local posOffsetY = clamp(offsetY * 1.0, -200, 200)
     local focOffsetY = clamp(offsetY * 0.9, -200, 200)
     return posOffsetY, focOffsetY
@@ -697,13 +696,12 @@ end
 
 local sWasFlyingSwimmingSliding = 0
 local function omm_camera_update_angles_from_state(pitchTarget)
-    local mAction = m0.action
-    local status = m0.statusForCamera
+    local mAction = mc0.action
 
     -- Flying
     if (mAction & ACT_FLAG_FLYING) == ACT_FLAG_FLYING or mAction == ACT_SHOT_FROM_CANNON then
-        sOmmCameraPitch = omm_camera_approach(sOmmCameraPitch, (-m0.faceAngle.x * 0.75) + 0xC00, max(m0.forwardVel, 4) * 0x40)
-        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, m0.faceAngle.y + 0x8000, max(m0.forwardVel, 4) * 0x80)
+        sOmmCameraPitch = omm_camera_approach(sOmmCameraPitch, (-mc0.faceAngle.x * 0.75) + 0xC00, max(m0.forwardVel, 4) * 0x40)
+        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, mc0.faceAngle.y + 0x8000, max(m0.forwardVel, 4) * 0x80)
         sOmmCameraYawTarget = sOmmCameraYaw
         sWasFlyingSwimmingSliding = 1
         return true
@@ -711,8 +709,8 @@ local function omm_camera_update_angles_from_state(pitchTarget)
 
     -- Swimming
     if (mAction & ACT_FLAG_SWIMMING) ~= 0 then
-        sOmmCameraPitch = omm_camera_approach(sOmmCameraPitch, (-m0.faceAngle.x * 0.75 * (status.pos.y < m0.waterLevel - 100 and 1 or 0)) + 0xC00, 0x300)
-        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, m0.faceAngle.y + 0x8000, 0x400)
+        sOmmCameraPitch = omm_camera_approach(sOmmCameraPitch, (-mc0.faceAngle.x * 0.75 * (mc0.pos.y < m0.waterLevel - 100 and 1 or 0)) + 0xC00, 0x300)
+        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, mc0.faceAngle.y + 0x8000, 0x400)
         sOmmCameraYawTarget = sOmmCameraYaw
         sWasFlyingSwimmingSliding = 2
         return true
@@ -720,7 +718,7 @@ local function omm_camera_update_angles_from_state(pitchTarget)
 
     -- Sliding
     if ((omm_camera_is_slide() or sWasFlyingSwimmingSliding == 3) and ((mAction & ACT_FLAG_BUTT_OR_STOMACH_SLIDE) ~= 0 or sOmmCameraMarioIsSliding[mAction])) then
-        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, m0.faceAngle.y + 0x8000, max(m0.forwardVel, 4) * 0x80)
+        sOmmCameraYaw = omm_camera_approach(sOmmCameraYaw, mc0.faceAngle.y + 0x8000, max(m0.forwardVel, 4) * 0x80)
         sOmmCameraPitch = omm_camera_approach(sOmmCameraPitch, pitchTarget + omm_camera_get_slide_pitch(sOmmCameraYaw + 0x8000), 0x400)
         sOmmCameraYawTarget = sOmmCameraYaw
         sWasFlyingSwimmingSliding = 3
@@ -755,7 +753,7 @@ local function omm_camera_update_transform()
     local pitchTarget = sOmmCameraPitchTarget
 
     -- Compute Y offsets on ground and airborne
-    if (m0.action & ACT_FLAG_SWIMMING) == 0 then
+    if (mc0.action & ACT_FLAG_SWIMMING) == 0 then
         posOffsetY, focOffsetY = omm_camera_calc_y_offsets()
     end
 
@@ -769,7 +767,7 @@ local function omm_camera_update_transform()
 
     -- Ceil-hanging
     -- Move the camera from above Mario to below Mario
-    if sOmmCameraMarioIsHanging[m0.action] then
+    if sOmmCameraMarioIsHanging[mc0.action] then
         pitchTarget = -pitchTarget / 2
         posOffsetY = 0
         focOffsetY = 0
@@ -780,10 +778,9 @@ local function omm_camera_update_transform()
     local isFlyingOrSwimming = omm_camera_update_angles_from_state(pitchTarget)
 
     -- Focus
-    local status = m0.statusForCamera
-    sOmmCameraFocus.x = status.pos.x
-    sOmmCameraFocus.y = status.pos.y + focHeight
-    sOmmCameraFocus.z = status.pos.z
+    sOmmCameraFocus.x = mc0.pos.x
+    sOmmCameraFocus.y = mc0.pos.y + focHeight
+    sOmmCameraFocus.z = mc0.pos.z
 
     -- Position
     sOmmCameraDistance = omm_camera_approach(sOmmCameraDistance, distTarget, 0x80)
@@ -837,7 +834,7 @@ local function omm_camera_update(m)
     end
 
     -- Disable Lakitu
-    if sOverrideCameraModes[mode] ~= nil or m0.action == ACT_SHOT_FROM_CANNON then
+    if sOverrideCameraModes[mode] ~= nil or mc0.action == ACT_SHOT_FROM_CANNON then
         ls.mode = CAMERA_MODE_NONE
         mode = CAMERA_MODE_NONE
     end
@@ -867,9 +864,8 @@ local function omm_camera_update(m)
         end
 
         -- Disable door camera events
-        local status = m0.statusForCamera
-        if status.cameraEvent == CAM_EVENT_DOOR then
-            status.cameraEvent = 0
+        if mc0.cameraEvent == CAM_EVENT_DOOR then
+            mc0.cameraEvent = 0
         end
 
         -- Fix Lakitu's camera position
@@ -888,7 +884,7 @@ end
 
 local function omm_camera_update_mario_cam(m)
     if m.playerIndex == 0 and not omm_camera_is_available() then
-        local action = m0.action
+        local action = mc0.action
 
         -- Not flying
         if (action & ACT_FLAG_FLYING) ~= ACT_FLAG_FLYING and action ~= ACT_SHOT_FROM_CANNON then
@@ -927,7 +923,7 @@ local function omm_camera_on_set_camera_mode(_, mode, _)
     if mode == CAMERA_MODE_NONE or camera_config_is_free_cam_enabled() or not sOmmCameraSettingEnabled then
         return true
     end
-    if sOverrideCameraModes[mode] ~= nil or m0.action == ACT_SHOT_FROM_CANNON then
+    if sOverrideCameraModes[mode] ~= nil or mc0.action == ACT_SHOT_FROM_CANNON then
         ls.mode = CAMERA_MODE_NONE
         return false
     end
